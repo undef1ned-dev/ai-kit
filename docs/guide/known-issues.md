@@ -108,6 +108,12 @@ export PYTHONIOENCODING=utf-8
 
 Если плагины уже обновлены вручную, `$aikit:update-agents` пересобирает только агентов. Для обновления проектных правил и других файлов запусти `$aikit:update`. Состав профилей меняется через `setup`.
 
+### Codex после переключения между DeepSeek и OpenAI
+
+AIKit определяет провайдера при установке или пересборке агентов по верхнеуровневому `model_provider` в `~/.codex/config.toml` или `$CODEX_HOME/config.toml`. При значении `deepseek` в TOML-агентов AIKit записывается `deepseek-flash` (DeepSeek V4.1 Flash 1017). [Инструкция DeepSeek для Codex](https://api-docs.deepseek.com/quick_start/agent_integrations/codex/)
+
+После переключения в любую сторону выполни `$aikit:update-agents` в нужном проекте и открой новую сессию Codex. При установке адаптером выполни `python3 .aikit/scripts/agent_models.py apply --runtime codex --workspace .`. После возврата к OpenAI применятся исходные модели ролей с переопределениями из `.aikit/models.json`. Если команда хранит сгенерированные TOML в Git, оставь временные изменения моделей локальными.
+
 ### Уведомление о новой версии AIKit
 
 **Что происходит.** При установке плагинами хук старта сессии сравнивает версию установленного плагина с `VERSION` в `main` и один раз на версию пишет «AIKit: доступна версия X.Y.Z (у вас A.B.C)» с командами обновления. Для этого раз в сутки хук в фоне делает один сетевой запрос — забирает файл `VERSION` с `raw.githubusercontent.com` (таймаут 3 секунды) — и кладёт ответ в кэш `~/.cache/aikit/update-check.json` (на Windows — `%LOCALAPPDATA%\aikit\update-check.json`). Старт сессии сети не ждёт: хук читает только кэш, поэтому о новой версии ты узнаешь со следующей сессии после проверки. Без сети или за прокси уведомления просто нет. Работает только в проектах с `.aikit/` и только у плагинов — установка `attach.sh` и адаптерами обновляется через `update.sh` и `update-adapter-package.py`.

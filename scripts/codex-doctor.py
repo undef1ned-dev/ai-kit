@@ -211,7 +211,7 @@ def diagnose(workspace: Path, *, codex_home: Path | None = None, now: dt.datetim
         if not expected:
             add("agents", "unknown", "Нет списка ожидаемых агентов", "Проверь setup и .aikit/profiles.json")
             return
-        model_plan = {path.stem: fields for path, fields in agent_models.plan("codex", workspace)}
+        model_plan = {path.stem: fields for path, fields in agent_models.plan("codex", workspace, codex_home=codex_home)}
         problems = []
         for name in sorted(expected):
             if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", name):

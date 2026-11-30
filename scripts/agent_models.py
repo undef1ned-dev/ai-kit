@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -43,6 +44,8 @@ RUNTIMES = ("claude", "codex", "opencode", "antigravity")
 # agents — an adapter install ships this script in .aikit/scripts/ next to the kit agents in .aikit/agents/
 AGENT_SOURCES = ("base/agents", "profiles/*/agents", "packs/*/agents", "agents")
 FRONTMATTER_MODEL = re.compile(r"^model:\s*(\S+)\s*$", re.M)
+DEEPSEEK_FLASH_MODEL = "deepseek-flash"
+DEEPSEEK_FLASH_EFFORTS = ("low", "high", "max")
 
 
 def read_json(path: Path) -> dict:
@@ -80,6 +83,22 @@ def codex_defaults() -> dict[str, dict[str, str]]:
             data = tomllib.loads(path.read_text(encoding="utf-8"))
             found[path.stem] = {key: data[key] for key in ("model", "model_reasoning_effort") if key in data}
     return found
+
+
+def codex_uses_deepseek(codex_home: Path | None = None) -> bool:
+    """Определяет провайдер по пользовательской конфигурации Codex."""
+    import tomllib
+
+    if codex_home is None:
+        configured_home = os.environ.get("CODEX_HOME")
+        codex_home = Path(configured_home) if configured_home else Path.home() / ".codex"
+    try:
+        with (codex_home / "config.toml").open("rb") as config:
+            return tomllib.load(config).get("model_provider") == "deepseek"
+    except FileNotFoundError:
+        return False
+    except (OSError, ValueError):
+        raise ValueError("Не удалось прочитать пользовательский config.toml Codex") from None
 
 
 def tier_fields(runtime: str, tier: str, project: dict) -> dict[str, str]:
@@ -144,15 +163,23 @@ def agent_files(runtime: str, workspace: Path) -> list[Path]:
     return sorted((workspace / folder).glob(f"*{suffix}"))
 
 
-def plan(runtime: str, workspace: Path) -> list[tuple[Path, dict[str, str]]]:
+def plan(runtime: str, workspace: Path, *, codex_home: Path | None = None) -> list[tuple[Path, dict[str, str]]]:
     project = read_json(workspace / PROJECT_MODELS)
     agent_tiers = {name: None for name in codex_defaults()} if runtime == "codex" else kit_agent_tiers()
+    use_deepseek = runtime == "codex" and codex_uses_deepseek(codex_home)
     result = []
     for path in agent_files(runtime, workspace):
         # Only the kit's agents: a team's own agent in the same folder keeps its model
         if path.stem not in agent_tiers:
             continue
-        result.append((path, resolve(path.stem, agent_tiers[path.stem], runtime, project)))
+        fields = resolve(path.stem, agent_tiers[path.stem], runtime, project)
+        if use_deepseek:
+            effort = fields.get("model_reasoning_effort", "high")
+            fields = {
+                "model": DEEPSEEK_FLASH_MODEL,
+                "model_reasoning_effort": effort if effort in DEEPSEEK_FLASH_EFFORTS else "high",
+            }
+        result.append((path, fields))
     return result
 
 

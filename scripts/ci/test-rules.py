@@ -11,6 +11,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -151,7 +152,7 @@ class RuntimeRulesTests(unittest.TestCase):
         installer = load_script("install-adapter-package")
         model_map = json.loads((rules.ROOT / "adapters/models.json").read_text(encoding="utf-8"))["runtimes"]
         for delivery in ("plugin", "adapter"):
-            with self.subTest(delivery=delivery), tempfile.TemporaryDirectory() as folder:
+            with self.subTest(delivery=delivery), tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", CODEX_HOME=folder):
                 workspace = Path(folder)
                 (workspace / ".aikit").mkdir()
                 project = {"agents": {"vue-coder": {"codex": "haiku", "claude": "opus"}}}
@@ -183,6 +184,32 @@ class RuntimeRulesTests(unittest.TestCase):
                     installer.install_package("codex", "+".join(profiles), [], workspace)
                 self.assertEqual(read_agent("vue-coder")["model"], model_map["codex"]["sonnet"]["model"])
                 self.assertEqual(read_agent("vue-coder")["model_reasoning_effort"], model_map["codex"]["sonnet"]["model_reasoning_effort"])
+
+                config = workspace / "config.toml"
+                provider_definition = '\n[model_providers.deepseek]\nname = "DeepSeek"\n'
+                config.write_bytes(('model_provider = "deepseek"\n' + provider_definition).encode("utf-8"))
+                team_agent = workspace / ".codex/agents/team-own.toml"
+                team_agent.write_bytes(b'name = "team-own"\nmodel = "team-model"\n')
+                project["agents"]["vue-coder"]["codex"] = "gpt-project-model"
+                saved_overrides = json.dumps(project).encode("utf-8")
+                overrides.write_bytes(saved_overrides)
+                if delivery == "plugin":
+                    self.assertEqual(plugin.refresh_agents(workspace), 0)
+                else:
+                    installer.install_package("codex", "+".join(profiles), [], workspace)
+                for name in names:
+                    self.assertEqual(read_agent(name)["model"], "deepseek-flash")
+                self.assertEqual(read_agent("vue-coder")["model_reasoning_effort"], "high")
+                self.assertEqual(read_agent("forge-1-12-java-doc-writer")["model_reasoning_effort"], "low")
+                self.assertEqual(installer.agent_models.apply("codex", workspace), 0)
+
+                config.write_bytes(('model_provider = "openai"\n' + provider_definition).encode("utf-8"))
+                installer.agent_models.apply("codex", workspace)
+                self.assertEqual(read_agent("vue-coder")["model"], "gpt-project-model")
+                self.assertEqual(read_agent("vue-coder")["model_reasoning_effort"], "medium")
+                self.assertEqual(read_agent("forge-1-12-java-architect")["model_reasoning_effort"], "medium")
+                self.assertEqual(overrides.read_bytes(), saved_overrides)
+                self.assertEqual(read_agent("team-own")["model"], "team-model")
 
 
 if __name__ == "__main__":
