@@ -13,6 +13,11 @@
 ### Added
 - Support analytics and release candidate evidence triage for local review. No release is published by this entry.
 
+## [1.8.0] - 2026-11-30
+
+### Added
+- codex: добавлен выбор моделей агентов для DeepSeek
+
 ## [1.7.2] - 2026-11-28
 
 ### Changed
