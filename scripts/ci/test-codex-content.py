@@ -92,7 +92,7 @@ class NativeContentTests(unittest.TestCase):
                     raise AssertionError(f"Codex read another runtime's prompt: {relative}")
             return original(path, *args, **kwargs)
 
-        with tempfile.TemporaryDirectory() as folder, patch.object(Path, "read_text", read):
+        with tempfile.TemporaryDirectory() as folder, patch.object(Path, "read_text", read), patch.dict("os.environ", CODEX_HOME=folder):
             workspace = Path(folder)
             bundle = builder.build_package("codex", "+".join(PROFILES), PACKS, workspace / "bundle")
             plugin.write_codex_agents(workspace / "plugin", PROFILES, PACKS, [])
@@ -118,7 +118,7 @@ class NativeContentTests(unittest.TestCase):
     def test_native_defaults_ignore_legacy_tiers(self):
         with patch.object(agent_models, "kit_agent_tiers", side_effect=AssertionError("legacy tiers read")):
             self.assertEqual(agent_models.resolve("vue-architect", "haiku", "codex", {}), agent_models.codex_defaults()["vue-architect"])
-            with tempfile.TemporaryDirectory() as folder:
+            with tempfile.TemporaryDirectory() as folder, patch.dict("os.environ", CODEX_HOME=folder):
                 workspace = Path(folder)
                 target = workspace / ".codex/agents/vue-coder.toml"
                 target.parent.mkdir(parents=True)

@@ -130,6 +130,8 @@
 
 Codex хранит defaults непосредственно в `<слой>/codex/agents/*.toml`: реальный `model` и `model_reasoning_effort`. Плагин и адаптер копируют эти определения, затем `agent_models.py` применяет ключ `codex` из `.aikit/models.json`. Установка не читает Markdown Claude для выбора модели или инструкции. Строковые уровни `opus`, `sonnet`, `haiku` остаются совместимыми переопределениями через `adapters/models.json`; конкретный id Codex сохраняет нативное усилие роли.
 
+При верхнеуровневом `model_provider = "deepseek"` в пользовательском `config.toml` план моделей подставляет `deepseek-flash` для управляемых агентов Codex. Допустимые уровни усилия `low`, `high` и `max` сохраняются, остальные приводятся к `high`. Переопределения из `.aikit/models.json` снова применяются при пересборке после возврата к OpenAI. Тот же план используется при установке, пересборке, выводе `agent_models.py show` и диагностике Codex.
+
 Claude Code использует `model` и `effort` во frontmatter Markdown: архитекторы high, остальные medium. Плагины читают исходники, `attach.sh` копирует их; смена модели не меняет effort. OpenCode пока разрешает уровни из Markdown через `adapters/models.json`. `/check-models` проверяет нативные TOML Codex отдельно от карты совместимости и источников других runtime; запускать его можно только по явной просьбе, поскольку он расходует лимиты.
 
 ### MCP-сервер
